@@ -1,0 +1,31 @@
+{{- if .Values.global.monitoring.podMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Values.global.appName }}-metrics
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.global.appName }}
+  podMetricsEndpoints:
+  - path: /metrics
+    targetPort: {{ .Values.global.monitoring.metricsPort }}
+    relabelings:
+    - targetLabel: saiappinstance
+      replacement: main
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Values.global.appName }}-event-processor-metrics
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.global.appName }}-event-processor
+  podMetricsEndpoints:
+  - path: /metrics
+    targetPort: {{ .Values.global.monitoring.metricsPort }}
+    relabelings:
+    - targetLabel: saiappinstance
+      replacement: main
+{{- end }}

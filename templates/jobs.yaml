@@ -1,0 +1,128 @@
+{{- include "saiapp.kedaTriggerAuth" . }}
+{{- range .Values.jobs.list }}
+{{- if hasKey . "enabled" | ternary .enabled true }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: {{ include "saiapp.queueResourceName" (dict "prefix" $.Values.global.queuePrefix "name" (printf "%s-job" .name)) }}
+spec:
+  failedJobsHistoryLimit: {{ $.Values.jobs.defaults.failedJobsHistoryLimit }}
+  {{- if .dind }}
+  envSourceContainerName: {{ .name }}-job
+  {{- end }}
+  jobTargetRef:
+    template:
+      metadata:
+        annotations:
+          cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+        labels:
+          app: {{ include "saiapp.queueResourceName" (dict "prefix" $.Values.global.queuePrefix "name" (printf "%s-job" .name)) }}
+          {{- include "saiapp.podLabels" $ | nindent 10 }}
+      spec:
+        containers:
+        - {{- include "saiapp.gcpSecretsWrapper" (dict "root" $ "entrypoint" "dotnet jobs.dll") | nindent 10 }}
+          env:
+          - name: Jobs__TimeoutMinutes
+            value: {{ $.Values.jobs.defaults.timeoutMinutes | quote }}
+          - name: AiCli__TimeoutMinutes
+            value: {{ $.Values.jobs.defaults.aiCliTimeoutMinutes | quote }}
+          {{- if .dind }}
+          - name: DOCKER_HOST
+            value: tcp://localhost:2376
+          - name: DOCKER_TLS_VERIFY
+            value: "1"
+          - name: DOCKER_CERT_PATH
+            value: /certs/client
+          - name: Jobs__MaxDequeueCount
+            value: "1"
+          {{- end }}
+          - name: JOB_TYPE
+            value: {{ .jobType }}
+          {{- if .extraEnv }}
+          {{- toYaml .extraEnv | nindent 10 }}
+          {{- end }}
+          envFrom:
+          {{- include "saiapp.envFrom" $ | nindent 10 }}
+          image: {{ $.Values.global.image.registry }}/jobs:{{ $.Values.global.image.tag }}
+          name: {{ .name }}-job
+          resources:
+            {{- if .resources }}
+            {{- toYaml .resources | nindent 12 }}
+            {{- else }}
+            {{- toYaml $.Values.jobs.defaults.resources | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+          - mountPath: /workspace
+            name: workspace
+          {{- if .dind }}
+          - mountPath: /certs/client
+            name: dind-certs
+            readOnly: true
+          {{- end }}
+          {{- include "saiapp.secretsStoreVolumeMount" $ | nindent 10 }}
+        {{- if .dind }}
+        - command:
+          - /bin/sh
+          - -c
+          - |
+            /usr/local/bin/dockerd-entrypoint.sh &
+            dockerd_pid=$!
+            while [ ! -S /var/run/docker.sock ]; do
+              sleep 1
+            done
+            while ps | grep -v grep | grep -Eq "implementation-job\.dll|jobs\.dll"; do
+              sleep 2
+            done
+            kill "$dockerd_pid"
+            wait "$dockerd_pid"
+          env:
+          - name: DOCKER_TLS_CERTDIR
+            value: /certs
+          image: {{ $.Values.global.dind.image }}
+          name: dind
+          resources:
+            {{- toYaml $.Values.global.dind.resources | nindent 12 }}
+          securityContext:
+            privileged: true
+          volumeMounts:
+          - mountPath: /var/lib/docker
+            name: dind-storage
+          - mountPath: /certs/client
+            name: dind-certs
+        {{- end }}
+        {{- if $.Values.global.image.pullSecret }}
+        imagePullSecrets:
+        {{- include "saiapp.imagePullSecrets" $ | nindent 8 }}
+        {{- end }}
+        restartPolicy: Never
+        serviceAccountName: {{ $.Values.global.serviceAccount.name }}
+        {{- if .dind }}
+        shareProcessNamespace: true
+        {{- end }}
+        {{- with $.Values.jobs.defaults.hostAliases }}
+        hostAliases:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- include "saiapp.nodeSelector" $ | nindent 8 }}
+        terminationGracePeriodSeconds: {{ $.Values.jobs.defaults.terminationGracePeriodSeconds }}
+        volumes:
+        - emptyDir: {}
+          name: workspace
+        {{- if .dind }}
+        - emptyDir: {}
+          name: dind-storage
+        - emptyDir: {}
+          name: dind-certs
+        {{- end }}
+        {{- include "saiapp.secretsStoreVolume" $ | nindent 8 }}
+  maxReplicaCount: {{ $.Values.jobs.defaults.maxReplicaCount }}
+  pollingInterval: {{ $.Values.jobs.defaults.pollingInterval }}
+  rolloutStrategy: gradual
+  scalingStrategy:
+    strategy: default
+  successfulJobsHistoryLimit: {{ $.Values.jobs.defaults.successfulJobsHistoryLimit }}
+  triggers:
+  {{- include "saiapp.kedaTrigger" (dict "root" $ "jobType" .jobType) | nindent 2 }}
+{{- end }}
+{{- end }}

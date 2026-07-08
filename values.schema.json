@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/Values",
+  "definitions": {
+    "Values": {
+      "type": "object",
+      "properties": {
+        "global": { "$ref": "#/definitions/Global" },
+        "mainApp": { "$ref": "#/definitions/MainApp" },
+        "eventProcessor": { "$ref": "#/definitions/EventProcessor" },
+        "mongodb": { "$ref": "#/definitions/MongoDB" },
+        "jobs": { "$ref": "#/definitions/Jobs" }
+      }
+    },
+    "Global": {
+      "type": "object",
+      "properties": {
+        "cloudProvider": { "type": "string", "enum": ["AWS", "Azure", "GCP"], "default": "AWS", "description": "Cloud provider: AWS, Azure, or GCP" },
+        "appName": { "type": "string", "default": "raj-app", "description": "Resource naming prefix" },
+        "appTitle": { "type": "string", "default": "SAI App 3.0", "description": "Display name (ConfigMap ApplicationTitle)" },
+        "queuePrefix": { "type": "string", "default": "saiapp", "description": "Queue name prefix for Azure Queue / SQS" },
+        "image": { "$ref": "#/definitions/Image" },
+        "serviceAccount": { "$ref": "#/definitions/ServiceAccount" },
+        "aws": { "$ref": "#/definitions/AWS" },
+        "azure": { "$ref": "#/definitions/Azure" },
+        "gcp": { "$ref": "#/definitions/GCP" },
+        "secretProvider": { "$ref": "#/definitions/SecretProvider" },
+        "ingress": { "$ref": "#/definitions/Ingress" },
+        "mongoDb": { "$ref": "#/definitions/MongoDbConfig" },
+        "auth": { "$ref": "#/definitions/Auth" },
+        "accountRequests": { "$ref": "#/definitions/AccountRequests" },
+        "ai": { "$ref": "#/definitions/AI" },
+        "cacheServer": { "$ref": "#/definitions/CacheServer" },
+        "proactiveMessaging": { "$ref": "#/definitions/ProactiveMessaging" },
+        "unleash": { "$ref": "#/definitions/UnleashConfig" },
+        "dind": { "$ref": "#/definitions/DinD" },
+        "monitoring": { "$ref": "#/definitions/Monitoring" },
+        "encryption": { "$ref": "#/definitions/Encryption" },
+        "extraConfig": { "type": "object", "default": {}, "description": "Extra ConfigMap entries (passthrough key-value pairs)" }
+      }
+    },
+    "Image": {
+      "type": "object",
+      "properties": {
+        "registry": { "type": "string", "default": "acrapplications.azurecr.io/raj-app" },
+        "tag": { "type": "string", "default": "1.0.0" },
+        "pullSecret": { "type": "string", "default": "" },
+        "pullPolicy": { "type": "string", "default": "Always" }
+      }
+    },
+    "ServiceAccount": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "default": "workload-identity-sa" },
+        "annotations": { "type": "object", "default": {} }
+      }
+    },
+    "AWS": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "region": { "type": "string", "default": "us-east-1" },
+        "accountId": { "type": "string", "default": "" },
+        "secretName": { "type": "string", "default": "" },
+        "acmCertArn": { "type": "string", "default": "" }
+      }
+    },
+    "Azure": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "tenantId": { "type": "string", "default": "" },
+        "clientID": { "type": "string", "default": "" },
+        "keyvaultName": { "type": "string", "default": "" },
+        "storageConnectionStringSecretName": { "type": "string", "default": "", "description": "Key Vault secret name containing the Azure Storage connection string. The app reads this as AzureStorageConnectionString." },
+        "nodeSelector": { "type": "object", "default": {} }
+      }
+    },
+    "GCP": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "projectId": { "type": "string", "default": "" },
+        "region": { "type": "string", "default": "" },
+        "serviceAccountEmail": { "type": "string", "default": "" },
+        "secretManagerSecretName": { "type": "string", "default": "" }
+      }
+    },
+    "SecretProvider": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "default": "" },
+        "usePodIdentity": { "type": "string", "default": "true" }
+      }
+    },
+    "Ingress": {
+      "type": "object",
+      "properties": {
+        "host": { "type": "string", "default": "" },
+        "groupName": { "type": "string", "default": "shared-alb" },
+        "healthcheckPath": { "type": "string", "default": "/api/health" }
+      }
+    },
+    "MongoDbConfig": {
+      "type": "object",
+      "properties": {
+        "databaseName": { "type": "string", "default": "" },
+        "connectionString": { "type": "string", "default": "" },
+        "connectionStringSecretName": { "type": "string", "default": "", "description": "The secret store name for the MongoDB connection string. Leave empty to skip." }
+      }
+    },
+    "Encryption": {
+      "type": "object",
+      "properties": {
+        "tokenEncryptionKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the token encryption key. Leave empty to skip." }
+      }
+    },
+    "Auth": {
+      "type": "object",
+      "properties": {
+        "microsoft": { "$ref": "#/definitions/MicrosoftAuth" },
+        "azureDevOps": { "$ref": "#/definitions/AzureDevOpsAuth" },
+        "jira": { "$ref": "#/definitions/JiraAuth" },
+        "gitLab": { "$ref": "#/definitions/GitLabAuth" },
+        "github": { "$ref": "#/definitions/GitHubAuth" },
+        "jwt": { "$ref": "#/definitions/JwtAuth" },
+        "mcp": { "$ref": "#/definitions/McpAuth" },
+        "google": { "$ref": "#/definitions/GoogleAuth" },
+        "initialAdminEmail": { "type": "string", "default": "" },
+        "invitationOnlyMode": { "type": "boolean", "default": false },
+        "interactiveLoginProvider": { "type": "string", "default": "" }
+      }
+    },
+    "MicrosoftAuth": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "default": "" },
+        "tenantId": { "type": "string", "default": "organizations" },
+        "clientSecretSecretName": { "type": "string", "default": "", "description": "The secret store name for the Microsoft/Entra ID client secret. Leave empty when using federated credentials (workload identity)." }
+      }
+    },
+    "AzureDevOpsAuth": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "default": "" },
+        "tenantId": { "type": "string", "default": "" },
+        "clientSecretSecretName": { "type": "string", "default": "", "description": "The secret store name for the Azure DevOps client secret. Leave empty to skip." }
+      }
+    },
+    "JiraAuth": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false, "description": "When true, Jira secrets are included in the secrets list" },
+        "siteUrl": { "type": "string", "default": "", "description": "Jira instance URL (AccountRequests:JiraSite). Example: https://yoursite.atlassian.net" },
+        "clientIdSecretName": { "type": "string", "default": "", "description": "The secret store name for the Jira client ID. Leave empty to skip." },
+        "clientSecretSecretName": { "type": "string", "default": "", "description": "The secret store name for the Jira client secret. Leave empty to skip." }
+      }
+    },
+    "GitLabAuth": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false, "description": "When true, GitLab secrets are included in the secrets list" },
+        "clientIdSecretName": { "type": "string", "default": "", "description": "The secret store name for the GitLab client ID. Leave empty to skip." },
+        "clientSecretSecretName": { "type": "string", "default": "", "description": "The secret store name for the GitLab client secret. Leave empty to skip." }
+      }
+    },
+    "GitHubAuth": {
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "default": "" },
+        "organization": { "type": "string", "default": "", "description": "Default GitHub organization for account requests (AccountRequests:GithubOrg)" },
+        "commentMentionPrefix": { "type": "string", "default": "@saiapp" },
+        "clientIdSecretName": { "type": "string", "default": "", "description": "The secret store name for the GitHub OAuth client ID. Leave empty to skip." },
+        "clientSecretSecretName": { "type": "string", "default": "", "description": "The secret store name for the GitHub OAuth client secret. Leave empty to skip." },
+        "appPrivateKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the GitHub App private key. Leave empty to skip." },
+        "automationTokenSecretName": { "type": "string", "default": "", "description": "The secret store name for the GitHub automation token. Leave empty to skip." }
+      }
+    },
+    "GoogleAuth": {
+      "type": "object",
+      "properties": {
+        "clientIdSecretName": { "type": "string", "default": "", "description": "The secret store name for the Google OAuth client ID. Leave empty to skip." },
+        "clientSecretSecretName": { "type": "string", "default": "", "description": "The secret store name for the Google OAuth client secret. Leave empty to skip." }
+      }
+    },
+    "JwtAuth": {
+      "type": "object",
+      "properties": {
+        "allowedAppIds": { "type": "array", "items": { "type": "string" }, "default": [] }
+      }
+    },
+    "McpAuth": {
+      "type": "object",
+      "properties": {
+        "publicClientId": { "type": "string", "default": "" }
+      }
+    },
+    "AccountRequests": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Enable/disable account request feature" }
+      }
+    },
+    "AI": {
+      "type": "object",
+      "properties": {
+        "anthropicApiKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the Anthropic API key. Leave empty to skip." },
+        "cursorApiKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the Cursor API key. Leave empty to skip." },
+        "geminiApiKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the Gemini API key. Leave empty to skip." },
+        "openaiApiKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the OpenAI API key. Leave empty to skip." },
+        "openai": { "$ref": "#/definitions/OpenAI" }
+      }
+    },
+    "OpenAI": {
+      "type": "object",
+      "properties": {
+        "endpoint": { "type": "string", "default": "https://api.openai.com/v1/responses" },
+        "feedbackInsightsModel": { "type": "string", "default": "gpt-5.1" }
+      }
+    },
+    "CacheServer": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "apiKey": { "type": "string", "default": "" },
+        "namespace": { "type": "string", "default": "SAIAPP" },
+        "endpoint": { "type": "string", "default": "" }
+      }
+    },
+    "ProactiveMessaging": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "apiUrl": { "type": "string", "default": "" },
+        "apiKeySecretName": { "type": "string", "default": "", "description": "The secret store name for the Proactive Messaging API key. Leave empty to skip." }
+      }
+    },
+    "UnleashConfig": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "apiUrl": { "type": "string", "default": "" },
+        "authorizationSecretName": { "type": "string", "default": "", "description": "The secret store name for the Unleash authorization token. Leave empty to skip." }
+      }
+    },
+    "DinD": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "string", "default": "acrapplications.azurecr.io/docker:29-dind" },
+        "resources": {
+          "type": "object",
+          "default": { "limits": { "memory": "1Gi" }, "requests": { "cpu": "250m", "memory": "1Gi" } }
+        }
+      }
+    },
+    "Monitoring": {
+      "type": "object",
+      "properties": {
+        "podMonitor": { "$ref": "#/definitions/PodMonitorConfig" },
+        "metricsPort": { "type": "integer", "default": 9464 }
+      }
+    },
+    "PodMonitorConfig": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+    "MainApp": {
+      "type": "object",
+      "properties": {
+        "replicas": { "type": "integer", "default": 1 },
+        "resources": {
+          "type": "object",
+          "default": { "limits": { "memory": "600Mi" }, "requests": { "cpu": "100m", "memory": "200Mi" } }
+        },
+        "livenessProbe": {
+          "type": "object",
+          "default": { "path": "/api/health", "port": 80, "initialDelaySeconds": 20, "periodSeconds": 30, "failureThreshold": 3, "successThreshold": 1, "timeoutSeconds": 10 }
+        },
+        "readinessProbe": {
+          "type": "object",
+          "default": { "path": "/api/health", "port": 80, "initialDelaySeconds": 20, "periodSeconds": 30, "failureThreshold": 3, "successThreshold": 1, "timeoutSeconds": 10 }
+        }
+      }
+    },
+    "EventProcessor": {
+      "type": "object",
+      "properties": {
+        "replicas": { "type": "integer", "default": 1 },
+        "resources": {
+          "type": "object",
+          "default": { "limits": { "memory": "600Mi" }, "requests": { "cpu": "100m", "memory": "200Mi" } }
+        },
+        "hostAliases": { "type": "array", "items": { "type": "object" }, "default": [] }
+      }
+    },
+    "MongoDB": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "image": { "type": "string", "default": "acrapplications.azurecr.io/mongo:8.0.0", "description": "MongoDB container image. Override to use a private registry mirror (e.g. acrapplications.azurecr.io/mongo:8.0.0) when admission controllers restrict public registries." },
+        "replicas": { "type": "integer", "default": 1 },
+        "storage": { "type": "string", "default": "8Gi" },
+        "storageClassName": { "type": "string", "default": "gp2" },
+        "resources": {
+          "type": "object",
+          "default": { "requests": { "cpu": "100m", "memory": "256Mi" }, "limits": { "memory": "512Mi" } }
+        },
+        "readinessProbe": {
+          "type": "object",
+          "default": { "initialDelaySeconds": 15, "periodSeconds": 5, "failureThreshold": 12 }
+        },
+        "postStart": {
+          "type": "object",
+          "default": { "pingRetries": 60, "sleepSeconds": 2 }
+        }
+      }
+    },
+    "Jobs": {
+      "type": "object",
+      "properties": {
+        "defaults": { "$ref": "#/definitions/JobDefaults" },
+        "list": {
+          "type": "array",
+          "items": { "type": "object" },
+          "default": [
+            { "name": "changelog", "jobType": "changelog", "enabled": true },
+            { "name": "deployment", "jobType": "deployment", "enabled": true },
+            { "name": "ephemeral-deployment", "jobType": "ephemeral-deployment", "enabled": true, "dind": true, "resources": { "limits": { "memory": "4Gi" }, "requests": { "cpu": "500m", "memory": "4Gi" } } },
+            { "name": "implementation", "jobType": "implementation", "enabled": true, "dind": true, "resources": { "limits": { "memory": "4Gi" }, "requests": { "cpu": "1000m", "memory": "4Gi" } } },
+            { "name": "module-detail-per-module", "jobType": "module-detail", "enabled": true },
+            { "name": "prototype-generation", "jobType": "prototype-generation", "enabled": true },
+            { "name": "system-overview", "jobType": "system-overview", "enabled": true },
+            { "name": "user-story", "jobType": "user-story", "enabled": true, "resources": { "limits": { "memory": "2Gi" }, "requests": { "cpu": "500m", "memory": "1Gi" } } },
+            { "name": "pr-review", "jobType": "pr-review", "enabled": true, "dind": true, "resources": { "limits": { "memory": "4Gi" }, "requests": { "cpu": "1000m", "memory": "4Gi" } } },
+            { "name": "user-documentation", "jobType": "user-documentation", "enabled": true, "dind": true, "resources": { "limits": { "memory": "4Gi" }, "requests": { "cpu": "500m", "memory": "4Gi" } } },
+            { "name": "model-discovery", "jobType": "model-discovery", "enabled": true, "resources": { "limits": { "memory": "2Gi" }, "requests": { "memory": "1Gi" } } }
+          ]
+        }
+      }
+    },
+    "JobDefaults": {
+      "type": "object",
+      "properties": {
+        "timeoutMinutes": { "type": "string", "default": "70" },
+        "aiCliTimeoutMinutes": { "type": "string", "default": "60" },
+        "maxReplicaCount": { "type": "integer", "default": 20 },
+        "pollingInterval": { "type": "integer", "default": 10 },
+        "successfulJobsHistoryLimit": { "type": "integer", "default": 40 },
+        "failedJobsHistoryLimit": { "type": "integer", "default": 10 },
+        "terminationGracePeriodSeconds": { "type": "integer", "default": 3600 },
+        "resources": {
+          "type": "object",
+          "default": { "limits": { "memory": "2Gi" }, "requests": { "cpu": "500m", "memory": "2Gi" } }
+        },
+        "hostAliases": { "type": "array", "items": { "type": "object" }, "default": [] }
+      }
+    }
+  }
+}

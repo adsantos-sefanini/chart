@@ -1,0 +1,255 @@
+# AUTO GENERATED FILE FROM values.schema.json, DO NOT MODIFY MANUALLY!
+# yaml-language-server: $schema=./values.schema.json
+global:
+  cloudProvider: Azure
+  appName: raj-app
+  appTitle: SAI App 3.0
+  queuePrefix: saiapp
+  image:
+    registry: acrapplications.azurecr.io/raj-app
+    tag: 1.0.0
+    pullSecret: ""
+    pullPolicy: Always
+  serviceAccount:
+    name: workload-identity-sa
+    annotations: {}
+  aws:
+    enabled: true
+    region: us-east-1
+    accountId: ""
+    secretName: ""
+    acmCertArn: ""
+  azure:
+    enabled: false
+    tenantId: ""
+    clientID: ""
+    keyvaultName: ""
+    storageConnectionStringSecretName: ""
+    nodeSelector: {}
+  gcp:
+    enabled: false
+    projectId: ""
+    region: ""
+    serviceAccountEmail: ""
+    secretManagerSecretName: ""
+  secretProvider:
+    type: ""
+    usePodIdentity: "true"
+  ingress:
+    host: ""
+    groupName: shared-alb
+    healthcheckPath: /api/health
+  ai:
+    anthropicApiKeySecretName: ""
+    cursorApiKeySecretName: ""
+    geminiApiKeySecretName: ""
+    openaiApiKeySecretName: ""
+    openai:
+      endpoint: https://api.openai.com/v1/responses
+      feedbackInsightsModel: gpt-5.1
+  mongoDb:
+    databaseName: ""
+    connectionString: ""
+    connectionStringSecretName: ""
+  encryption:
+    tokenEncryptionKeySecretName: ""
+  auth:
+    microsoft:
+      clientId: ""
+      tenantId: organizations
+      clientSecretSecretName: ""
+    azureDevOps:
+      clientId: ""
+      tenantId: ""
+      clientSecretSecretName: ""
+    jira:
+      enabled: false
+      siteUrl: ""
+      clientIdSecretName: ""
+      clientSecretSecretName: ""
+    gitLab:
+      enabled: false
+      clientIdSecretName: ""
+      clientSecretSecretName: ""
+    github:
+      appId: ""
+      organization: ""
+      commentMentionPrefix: "@saiapp"
+      clientIdSecretName: ""
+      clientSecretSecretName: ""
+      appPrivateKeySecretName: ""
+      automationTokenSecretName: ""
+    jwt:
+      allowedAppIds: []
+    mcp:
+      publicClientId: ""
+    google:
+      clientIdSecretName: ""
+      clientSecretSecretName: ""
+    initialAdminEmail: ""
+    invitationOnlyMode: false
+    interactiveLoginProvider: ""
+  accountRequests:
+    enabled: true
+  cacheServer:
+    enabled: false
+    apiKey: ""
+    namespace: SAIAPP
+    endpoint: ""
+  proactiveMessaging:
+    enabled: false
+    apiUrl: ""
+    apiKeySecretName: ""
+  unleash:
+    enabled: false
+    apiUrl: ""
+    authorizationSecretName: ""
+  dind:
+    image: acrapplications.azurecr.io/docker:29-dind
+    resources:
+      limits:
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 1Gi
+  monitoring:
+    podMonitor:
+      enabled: true
+    metricsPort: 9464
+  extraConfig: {}
+mainApp:
+  replicas: 1
+  resources:
+    limits:
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 200Mi
+  livenessProbe:
+    path: /api/health
+    port: 80
+    initialDelaySeconds: 20
+    periodSeconds: 30
+    failureThreshold: 3
+    successThreshold: 1
+    timeoutSeconds: 10
+  readinessProbe:
+    path: /api/health
+    port: 80
+    initialDelaySeconds: 20
+    periodSeconds: 30
+    failureThreshold: 3
+    successThreshold: 1
+    timeoutSeconds: 10
+eventProcessor:
+  replicas: 1
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 200Mi
+  hostAliases: []
+mongodb:
+  enabled: false
+  image: acrapplications.azurecr.io/mongo:8.0.0
+  replicas: 1
+  storage: 8Gi
+  storageClassName: gp2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    initialDelaySeconds: 15
+    periodSeconds: 5
+    failureThreshold: 12
+  postStart:
+    pingRetries: 60
+    sleepSeconds: 2
+jobs:
+  defaults:
+    timeoutMinutes: "70"
+    aiCliTimeoutMinutes: "60"
+    maxReplicaCount: 20
+    pollingInterval: 10
+    successfulJobsHistoryLimit: 40
+    failedJobsHistoryLimit: 10
+    terminationGracePeriodSeconds: 3600
+    resources:
+      limits:
+        memory: 2Gi
+      requests:
+        cpu: 500m
+        memory: 2Gi
+    hostAliases: []
+  list:
+    - name: changelog
+      jobType: changelog
+      enabled: true
+    - name: deployment
+      jobType: deployment
+      enabled: true
+    - name: ephemeral-deployment
+      jobType: ephemeral-deployment
+      enabled: true
+      dind: true
+      resources:
+        limits:
+          memory: 4Gi
+        requests:
+          cpu: 500m
+          memory: 4Gi
+    - name: implementation
+      jobType: implementation
+      enabled: true
+      dind: true
+      resources:
+        limits:
+          memory: 4Gi
+        requests:
+          cpu: 1000m
+          memory: 4Gi
+    - name: module-detail-per-module
+      jobType: module-detail
+      enabled: true
+    - name: prototype-generation
+      jobType: prototype-generation
+      enabled: true
+    - name: system-overview
+      jobType: system-overview
+      enabled: true
+    - name: user-story
+      jobType: user-story
+      enabled: true
+      resources:
+        limits:
+          memory: 2Gi
+        requests:
+          cpu: 500m
+          memory: 1Gi
+    - name: pr-review
+      jobType: pr-review
+      enabled: true
+      dind: true
+      resources:
+        limits:
+          memory: 4Gi
+        requests:
+          cpu: 1000m
+          memory: 4Gi
+    - name: user-documentation
+      jobType: user-documentation
+      enabled: true
+      dind: true
+      resources:
+        limits:
+          memory: 4Gi
+        requests:
+          cpu: 500m
+          memory: 4Gi
+    - name: model-discovery
+      jobType: model-discovery
+      enabled: true

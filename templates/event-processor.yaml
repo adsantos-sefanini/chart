@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.global.appName }}-event-processor
+spec:
+  replicas: {{ .Values.eventProcessor.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.global.appName }}-event-processor
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.global.appName }}-event-processor
+        {{- include "saiapp.podLabels" . | nindent 8 }}
+    spec:
+      containers:
+      - {{- include "saiapp.gcpSecretsWrapper" (dict "root" . "entrypoint" "dotnet event-processor.dll") | nindent 8 }}
+        envFrom:
+        {{- include "saiapp.envFrom" . | nindent 8 }}
+        image: {{ .Values.global.image.registry }}/event-processor:{{ .Values.global.image.tag }}
+        name: event-processor
+        ports:
+        - containerPort: 9464
+          name: metrics
+          protocol: TCP
+        resources:
+          {{- toYaml .Values.eventProcessor.resources | nindent 10 }}
+        {{- if include "saiapp.useSecretsStoreCsi" . }}
+        volumeMounts:
+        {{- include "saiapp.secretsStoreVolumeMount" . | nindent 8 }}
+        {{- end }}
+      {{- if .Values.global.image.pullSecret }}
+      imagePullSecrets:
+      {{- include "saiapp.imagePullSecrets" . | nindent 6 }}
+      {{- end }}
+      serviceAccountName: {{ .Values.global.serviceAccount.name }}
+      {{- with .Values.eventProcessor.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "saiapp.nodeSelector" . | nindent 6 }}
+      {{- if include "saiapp.useSecretsStoreCsi" . }}
+      volumes:
+      {{- include "saiapp.secretsStoreVolume" . | nindent 6 }}
+      {{- end }}

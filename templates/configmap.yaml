@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "saiapp.configMapName" . }}
+  labels:
+    app: {{ .Values.global.appName }}
+data:
+  CloudProvider: {{ .Values.global.cloudProvider | quote }}
+  QueuePrefix: {{ .Values.global.queuePrefix | quote }}
+  App__BaseUrl: {{ printf "https://%s" .Values.global.ingress.host | quote }}
+  ApplicationTitle: {{ .Values.global.appTitle | quote }}
+  MongoDbDatabaseName: {{ .Values.global.mongoDb.databaseName | quote }}
+  {{- if .Values.global.mongoDb.connectionString }}
+  MongoDbConnectionString: {{ .Values.global.mongoDb.connectionString | quote }}
+  {{- else if .Values.mongodb.enabled }}
+  MongoDbConnectionString: "mongodb://mongodb:27017/?directConnection=true"
+  {{- end }}
+  MicrosoftClientId: {{ .Values.global.auth.microsoft.clientId | quote }}
+  MicrosoftTenantId: {{ .Values.global.auth.microsoft.tenantId | quote }}
+  {{- if .Values.global.auth.azureDevOps.clientId }}
+  AzureDevOpsClientId: {{ .Values.global.auth.azureDevOps.clientId | quote }}
+  {{- end }}
+  {{- if .Values.global.auth.azureDevOps.tenantId }}
+  AzureDevOpsTenantId: {{ .Values.global.auth.azureDevOps.tenantId | quote }}
+  {{- end }}
+  GitHubApp__AppId: {{ .Values.global.auth.github.appId | quote }}
+  ImplementationEvents__CommentMentionPrefix: {{ .Values.global.auth.github.commentMentionPrefix | quote }}
+  {{- range $i, $id := .Values.global.auth.jwt.allowedAppIds }}
+  {{ printf "JwtBearer__AllowedAppIds__%d" $i }}: {{ $id | quote }}
+  {{- end }}
+  Mcp__PublicClientId: {{ .Values.global.auth.mcp.publicClientId | quote }}
+  InitialAdminEmail: {{ .Values.global.auth.initialAdminEmail | quote }}
+  InvitationOnlyMode__Enabled: {{ .Values.global.auth.invitationOnlyMode | quote }}
+  {{- if .Values.global.auth.interactiveLoginProvider }}
+  InteractiveLogin__Provider: {{ .Values.global.auth.interactiveLoginProvider | quote }}
+  {{- end }}
+  {{- if .Values.global.accountRequests }}
+  AccountRequests__Enabled: {{ .Values.global.accountRequests.enabled | quote }}
+  {{- end }}
+  {{- if .Values.global.auth.github.organization }}
+  AccountRequests__GithubOrg: {{ .Values.global.auth.github.organization | quote }}
+  {{- end }}
+  {{- if .Values.global.auth.jira.siteUrl }}
+  AccountRequests__JiraSite: {{ .Values.global.auth.jira.siteUrl | quote }}
+  {{- end }}
+  OpenAI__Endpoint: {{ .Values.global.ai.openai.endpoint | quote }}
+  OpenAI__FeedbackInsightsModel: {{ .Values.global.ai.openai.feedbackInsightsModel | quote }}
+  {{- if .Values.global.aws.enabled }}
+  AwsSqs__Region: {{ .Values.global.aws.region | quote }}
+  {{- end }}
+  {{- if .Values.global.gcp.enabled }}
+  GcpPubSub__ProjectId: {{ .Values.global.gcp.projectId | quote }}
+  {{- end }}
+  CopilotSetupSteps__CacheServer__Enabled: {{ .Values.global.cacheServer.enabled | quote }}
+  {{- if .Values.global.cacheServer.enabled }}
+  CopilotSetupSteps__CacheServer__ApiKey: {{ .Values.global.cacheServer.apiKey | quote }}
+  CopilotSetupSteps__CacheServer__CacheNamespace: {{ .Values.global.cacheServer.namespace | quote }}
+  CopilotSetupSteps__CacheServer__Endpoint: {{ .Values.global.cacheServer.endpoint | quote }}
+  {{- end }}
+  {{- if .Values.global.proactiveMessaging.enabled }}
+  ProactiveMessaging__ApiUrl: {{ .Values.global.proactiveMessaging.apiUrl | quote }}
+  {{- end }}
+  {{- if .Values.global.unleash.enabled }}
+  Unleash__UnleashApi: {{ .Values.global.unleash.apiUrl | quote }}
+  {{- end }}
+  {{- range $key, $val := .Values.global.extraConfig }}
+  {{ $key }}: {{ $val | quote }}
+  {{- end }}

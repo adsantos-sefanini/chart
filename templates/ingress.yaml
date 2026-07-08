@@ -1,0 +1,45 @@
+{{- if .Values.global.gcp.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Values.global.appName }}-route
+  labels:
+    app: {{ .Values.global.appName }}
+spec:
+  parentRefs:
+    - name: saiapp-gateway
+      namespace: saiapp-namespace
+  hostnames:
+    - {{ .Values.global.ingress.host }}
+  rules:
+    - backendRefs:
+        - name: {{ .Values.global.appName }}-service
+          port: 80
+{{- else }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    {{- include "saiapp.ingressAnnotations" . | nindent 4 }}
+  labels:
+    app: {{ .Values.global.appName }}
+  name: {{ .Values.global.appName }}-ingress
+spec:
+  {{- /* AWS uses ingressClassName field; Azure relies on the kubernetes.io/ingress.class annotation
+        (set in saiapp.ingressAnnotations) to match the cluster's installed NGINX controller.
+        Working raj-app NA/LATAM deployments don't set ingressClassName and that's the proven setup. */}}
+  {{- if .Values.global.aws.enabled }}
+  ingressClassName: alb
+  {{- end }}
+  rules:
+  - host: {{ .Values.global.ingress.host }}
+    http:
+      paths:
+      - backend:
+          service:
+            name: {{ .Values.global.appName }}-service
+            port:
+              number: 80
+        path: /
+        pathType: Prefix
+{{- end }}

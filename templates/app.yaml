@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.global.serviceAccount.name }}
+  {{- with .Values.global.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: {{ .Values.global.appName }}
+  name: {{ .Values.global.appName }}-service
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 80
+  selector:
+    app: {{ .Values.global.appName }}
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: {{ .Values.global.appName }}
+  name: {{ .Values.global.appName }}-deployment
+spec:
+  replicas: {{ .Values.mainApp.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.global.appName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.global.appName }}
+        {{- include "saiapp.podLabels" . | nindent 8 }}
+      name: {{ .Values.global.appName }}
+    spec:
+      containers:
+      - {{- include "saiapp.gcpSecretsWrapper" (dict "root" . "entrypoint" "dotnet main.dll") | nindent 8 }}
+        envFrom:
+        {{- include "saiapp.envFrom" . | nindent 8 }}
+        image: {{ .Values.global.image.registry }}/main:{{ .Values.global.image.tag }}
+        imagePullPolicy: {{ .Values.global.image.pullPolicy }}
+        livenessProbe:
+          failureThreshold: {{ .Values.mainApp.livenessProbe.failureThreshold }}
+          httpGet:
+            path: {{ .Values.mainApp.livenessProbe.path }}
+            port: {{ .Values.mainApp.livenessProbe.port }}
+          initialDelaySeconds: {{ .Values.mainApp.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.mainApp.livenessProbe.periodSeconds }}
+          successThreshold: {{ .Values.mainApp.livenessProbe.successThreshold }}
+          timeoutSeconds: {{ .Values.mainApp.livenessProbe.timeoutSeconds }}
+        name: raj-app
+        ports:
+        - containerPort: 80
+          name: http
+          protocol: TCP
+        - containerPort: 9464
+          name: metrics
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: {{ .Values.mainApp.readinessProbe.failureThreshold }}
+          httpGet:
+            path: {{ .Values.mainApp.readinessProbe.path }}
+            port: {{ .Values.mainApp.readinessProbe.port }}
+          initialDelaySeconds: {{ .Values.mainApp.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.mainApp.readinessProbe.periodSeconds }}
+          successThreshold: {{ .Values.mainApp.readinessProbe.successThreshold }}
+          timeoutSeconds: {{ .Values.mainApp.readinessProbe.timeoutSeconds }}
+        resources:
+          {{- toYaml .Values.mainApp.resources | nindent 10 }}
+        {{- if include "saiapp.useSecretsStoreCsi" . }}
+        volumeMounts:
+        {{- include "saiapp.secretsStoreVolumeMount" . | nindent 8 }}
+        {{- end }}
+      {{- if .Values.global.image.pullSecret }}
+      imagePullSecrets:
+      {{- include "saiapp.imagePullSecrets" . | nindent 6 }}
+      {{- end }}
+      restartPolicy: Always
+      serviceAccountName: {{ .Values.global.serviceAccount.name }}
+      {{- include "saiapp.nodeSelector" . | nindent 6 }}
+      {{- if include "saiapp.useSecretsStoreCsi" . }}
+      volumes:
+      {{- include "saiapp.secretsStoreVolume" . | nindent 6 }}
+      {{- end }}

@@ -1,0 +1,97 @@
+{{- if .Values.mongodb.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-data
+  labels:
+    app: mongodb
+spec:
+  storageClassName: {{ .Values.mongodb.storageClassName }}
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.mongodb.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb
+  labels:
+    app: mongodb
+spec:
+  replicas: {{ .Values.mongodb.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      containers:
+      - name: mongodb
+        image: {{ .Values.mongodb.image | default "mongo:8.0" }}
+        args: ["--replSet", "rs0", "--bind_ip_all"]
+        ports:
+        - containerPort: 27017
+          name: mongo
+        volumeMounts:
+        - name: mongodb-data
+          mountPath: /data/db
+        resources:
+          {{- toYaml .Values.mongodb.resources | nindent 10 }}
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - bash
+              - -c
+              - |
+                for i in $(seq 1 {{ .Values.mongodb.postStart.pingRetries }}); do
+                  mongosh --eval "db.adminCommand('ping')" --quiet && break
+                  sleep {{ .Values.mongodb.postStart.sleepSeconds }}
+                done
+                mongosh --eval "
+                  try {
+                    var status = rs.status();
+                    var cfg = rs.conf();
+                    if (cfg.members[0].host !== '127.0.0.1:27017') {
+                      cfg.members[0].host = '127.0.0.1:27017';
+                      rs.reconfig(cfg, {force: true});
+                    }
+                  } catch(e) {
+                    rs.initiate({_id: 'rs0', members: [{_id: 0, host: '127.0.0.1:27017'}]});
+                  }
+                "
+        readinessProbe:
+          exec:
+            command:
+            - bash
+            - -c
+            - "mongosh --eval \"try { rs.status().ok } catch(e) { 0 }\" --quiet | grep 1"
+          initialDelaySeconds: {{ .Values.mongodb.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.mongodb.readinessProbe.periodSeconds }}
+          failureThreshold: {{ .Values.mongodb.readinessProbe.failureThreshold }}
+      volumes:
+      - name: mongodb-data
+        persistentVolumeClaim:
+          claimName: mongodb-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  labels:
+    app: mongodb
+spec:
+  selector:
+    app: mongodb
+  ports:
+  - name: mongo
+    port: 27017
+    targetPort: 27017
+  type: ClusterIP
+{{- end }}
